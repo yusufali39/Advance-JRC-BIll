@@ -1,0 +1,131 @@
+body {
+  background: #f4f6f9;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.app-wrapper {
+  max-width: 1100px;
+  padding-bottom: 40px;
+}
+
+/* HEADER */
+.header-bar {
+  padding: 20px;
+  background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(13, 110, 253, 0.3);
+}
+.shop-heading {
+  font-family: "Playfair Display", serif;
+  color: #fff;
+  font-size: 32px;
+  margin: 0;
+  letter-spacing: 2px;
+}
+.sub-heading {
+  color: #e8f1ff;
+  font-size: 14px;
+  margin: 5px 0 0;
+}
+
+/* BUTTONS */
+.generate-btn {
+  font-weight: bold;
+  padding: 10px 30px;
+  border-radius: 8px;
+}
+
+/* CARDS */
+.ui-card {
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+.ui-card-header {
+  background: #1f2937;
+  color: #fff;
+  font-weight: bold;
+  padding: 12px 15px;
+  border: none;
+}
+
+/* INPUTS */
+.ui-input {
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+}
+.ui-add-btn {
+  background: #2563eb;
+  font-weight: bold;
+  padding: 10px;
+}
+
+/* TABLE */
+.ui-table th {
+  background: #f8fafc;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #475569;
+  padding: 12px;
+}
+.ui-table td {
+  padding: 12px;
+  font-size: 14px;
+  vertical-align: middle;
+}
+.cart-item-name {
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+/* SUMMARY */
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-weight: 600;
+}
+.due-row {
+  background: #fef3c7;
+  padding: 10px;
+  border-radius: 8px;
+  color: #b45309;
+}
+.total-row {
+  background: #1f2937;
+  color: #fff;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 10px;
+  font-size: 18px;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  
+  /* Sirf receipt print hogi */
+  #thermal-invoice, #thermal-invoice * {
+    visibility: visible;
+  }
+  
+  #thermal-invoice {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm !important;
+    margin: 0 !important;
+    padding: 5px !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    color: #000 !important;
+  }
+
+  /* Print hone ke baad page margins hatane ke liye */
+  @page {
+    margin: 0;
+    size: 80mm auto;
+  }
+}
