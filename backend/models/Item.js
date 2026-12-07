@@ -11,6 +11,7 @@ const itemSchema = new mongoose.Schema(
     },
     supplier: { type: String, trim: true, default: '' },
     price: { type: Number, required: true, min: 0 },
+    purchasePrice: { type: Number, default: 0, min: 0 },
     qty: { type: Number, required: true, min: 0, default: 0 },
     threshold: { type: Number, default: 5, min: 0 },
   },

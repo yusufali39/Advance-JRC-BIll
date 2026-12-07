@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const billSchema = new mongoose.Schema(
   {
     customerName: { type: String, required: true },
+billDate: { type: String, required: true },
     items: [
       {
 
@@ -15,6 +16,8 @@ const billSchema = new mongoose.Schema(
     ],
     totalQty: { type: Number, required: true },
     totalAmount: { type: Number, required: true },
+    totalProfit: { type: Number, default: 0 },
+    profitPercentage: { type: Number, default: 0 },
     prevDues: { type: Number, default: 0 },
     amountPaid: { type: Number, default: 0 },
     currentDue: { type: Number, required: true },

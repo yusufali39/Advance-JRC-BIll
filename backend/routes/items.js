@@ -54,13 +54,60 @@ router.get('/stats', async (_req, res) => {
   }
 });
 
-// POST create
+// POST create single item
 router.post('/', async (req, res) => {
   try {
     const item = new Item(req.body);
     res.status(201).json(await item.save());
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+// --- BULK IMPORT (SMART UPDATE) ---
+router.post('/bulk', async (req, res) => {
+  try {
+    const items = req.body;
+    
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'No items provided for import' });
+    }
+
+    let insertedCount = 0;
+    let updatedCount = 0;
+
+    for (const item of items) {
+      // Check if item already exists (matching name and category)
+      const existingItem = await Item.findOne({ 
+        name: item.name, 
+        category: item.category 
+      });
+
+      if (existingItem) {
+        // Update existing item
+        existingItem.qty = item.qty;
+        existingItem.price = item.price;
+        existingItem.purchasePrice = item.purchasePrice || existingItem.purchasePrice;
+        existingItem.threshold = item.threshold || existingItem.threshold;
+        
+        await existingItem.save();
+        updatedCount++;
+      } else {
+        // Create new item
+        await Item.create(item);
+        insertedCount++;
+      }
+    }
+    
+    res.status(201).json({ 
+      message: `Import Successful! ${insertedCount} naye items add hue, ${updatedCount} purane items update hue.`,
+      inserted: insertedCount,
+      updated: updatedCount
+    });
+
+  } catch (err) {
+    console.error("Bulk Import Error:", err);
+    res.status(500).json({ message: err.message });
   }
 });
 

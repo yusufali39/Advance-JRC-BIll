@@ -4,7 +4,7 @@ const emptyForm = {
   name: '', 
   category: 'Boys', 
   price: '', 
-  purchasePrice: '', // <-- Naya field add kiya
+  purchasePrice: '', 
   qty: '', 
   threshold: 5 
 };
@@ -18,7 +18,7 @@ export default function AddItemModal({ show, onClose, onSave, editingItem, savin
         name: editingItem.name || '',
         category: editingItem.category || 'Boys',
         price: editingItem.price ?? '',
-        purchasePrice: editingItem.purchasePrice ?? '', // <-- Edit karte waqt dikhega
+        purchasePrice: editingItem.purchasePrice ?? '', 
         qty: editingItem.qty ?? '',
         threshold: editingItem.threshold ?? 5,
       });
@@ -40,7 +40,7 @@ export default function AddItemModal({ show, onClose, onSave, editingItem, savin
     onSave({ 
       ...form, 
       price: Number(form.price), 
-      purchasePrice: Number(form.purchasePrice) || 0, // <-- Save karte waqt number banayenge
+      purchasePrice: Number(form.purchasePrice) || 0, // Agar khali hai toh 0 save hoga
       qty: Number(form.qty), 
       threshold: Number(form.threshold) || 5 
     });
@@ -74,9 +74,9 @@ export default function AddItemModal({ show, onClose, onSave, editingItem, savin
               </div>
 
               <div className="row mb-3">
-                {/* PURCHASE PRICE (Naya Input) */}
+                {/* PURCHASE PRICE (Optional) */}
                 <div className="col-6">
-                  <label className="form-label text-danger">Purchase Rate (₹) *</label>
+                  <label className="form-label text-danger">Purchase Rate (₹)</label>
                   <input 
                     type="number" 
                     className="form-control" 
@@ -85,8 +85,8 @@ export default function AddItemModal({ show, onClose, onSave, editingItem, savin
                     onChange={change} 
                     step="0.01" 
                     min="0" 
-                    placeholder="e.g. 120"
-                    required 
+                    placeholder="e.g. 120 (Optional)"
+                    // required <-- Ye hata diya hai
                   />
                 </div>
 

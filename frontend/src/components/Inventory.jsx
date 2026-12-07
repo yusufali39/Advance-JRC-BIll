@@ -15,6 +15,7 @@ export default function Inventory({ onBack }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const fetchItems = async () => {
     setLoading(true);
@@ -42,11 +43,25 @@ export default function Inventory({ onBack }) {
     }
   };
 
+  // --- SAVE LOGIC ---
   const handleSave = async (data) => {
     setSaving(true);
     try {
-      if (editingItem) await api.updateItem(editingItem._id, data);
-      else await api.createItem(data);
+      const payload = {
+        name: data.name,
+        category: data.category,
+        price: Number(data.price),
+        purchasePrice: Number(data.purchasePrice) || 0,
+        qty: Number(data.qty),
+        threshold: Number(data.threshold) || 5
+      };
+
+      if (editingItem) {
+        await api.updateItem(editingItem._id, payload);
+      } else {
+        await api.createItem(payload);
+      }
+      
       setModalOpen(false);
       setEditingItem(null);
       fetchItems();
@@ -57,15 +72,86 @@ export default function Inventory({ onBack }) {
     }
   };
 
-  // --- FILTER LOGIC ---
+  // --- IMPORT CSV LOGIC ---
+  const handleImportCSV = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setImporting(true);
+    const reader = new FileReader();
+    
+    reader.onload = async (event) => {
+      try {
+        const csvText = event.target.result;
+        const lines = csvText.split('\n');
+        const importedItems = [];
+        
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          
+          const columns = line.split(',');
+          
+          if (columns.length >= 4) {
+            importedItems.push({
+              name: columns[0].replace(/"/g, '').trim(),
+              category: columns[1].replace(/"/g, '').trim(),
+              price: Number(columns[2]) || 0,
+              qty: Number(columns[3]) || 0,
+              threshold: Number(columns[4]) || 5,
+              purchasePrice: Number(columns[5]) || 0
+            });
+          }
+        }
+
+        if (importedItems.length === 0) {
+          alert("Koi valid item nahi mila file mein. Format check karein.");
+          setImporting(false);
+          return;
+        }
+
+        const response = await api.bulkImportItems(importedItems);
+        alert(response.data.message); 
+        fetchItems();
+        
+      } catch (err) {
+        console.error(err);
+        alert("Import fail ho gaya. File format sahi hai?");
+      } finally {
+        setImporting(false);
+        e.target.value = null;
+      }
+    };
+
+    reader.readAsText(file);
+  };
+
+  // --- TOTAL STOCK VALUE CALCULATE ---
+  const totalStockValue = useMemo(() => {
+    return items.reduce((sum, item) => sum + (item.price * item.qty), 0);
+  }, [items]);
+
+  // --- FILTER LOGIC with DEAD STOCK & MISSING PURCHASE RATE ---
   const filteredItems = useMemo(() => {
-    return items.filter(item => {
+    const today = new Date();
+    
+    return items.map(item => {
+      const lastUpdated = new Date(item.updatedAt);
+      const diffDays = Math.ceil((today - lastUpdated) / (1000 * 60 * 60 * 24));
+      
+      const isDeadStock = diffDays > 30 && item.qty > 0;
+      const isMissingPurchaseRate = !item.purchasePrice || item.purchasePrice === 0; // Naya Check
+      
+      return { ...item, isDeadStock, isMissingPurchaseRate };
+    }).filter(item => {
       const matchSearch = item.name.toLowerCase().includes(search.toLowerCase());
       const matchCategory = category === 'all' || item.category === category;
       
       let matchStock = true;
       if (stockFilter === 'low') matchStock = item.qty > 0 && item.qty <= item.threshold;
       if (stockFilter === 'out') matchStock = item.qty === 0;
+      if (stockFilter === 'dead') matchStock = item.isDeadStock;
+      if (stockFilter === 'missing_purchase') matchStock = item.isMissingPurchaseRate; // Naya Filter
 
       return matchSearch && matchCategory && matchStock;
     });
@@ -73,8 +159,15 @@ export default function Inventory({ onBack }) {
 
   // --- EXPORT CSV LOGIC ---
   const handleExport = () => {
-    const headers = ['Item Name', 'Category', 'Rate', 'Stock', 'Threshold'];
-    const rows = filteredItems.map(i => [i.name, i.category, i.price, i.qty, i.threshold]);
+    const headers = ['Item Name', 'Category', 'Selling Rate', 'Stock', 'Threshold', 'Purchase Rate'];
+    const rows = filteredItems.map(i => [
+      `"${i.name}"`, 
+      `"${i.category}"`, 
+      i.price, 
+      i.qty, 
+      i.threshold, 
+      i.purchasePrice || 0
+    ]);
     const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -100,9 +193,15 @@ export default function Inventory({ onBack }) {
         </div>
       </div>
 
+      {/* TOTAL STOCK VALUE CARD */}
+      <div className="alert alert-info d-flex justify-content-between align-items-center mb-3 shadow-sm" style={{ borderRadius: 10 }}>
+        <span className="fw-bold fs-5"><i className="fas fa-warehouse"></i> Total Inventory Value (Selling Price):</span>
+        <span className="fw-bold fs-4">₹{totalStockValue.toLocaleString('en-IN')}</span>
+      </div>
+
       {/* CONTROLS (Search & Filter) */}
       <div className="row g-3 mb-4">
-        <div className="col-md-5">
+        <div className="col-md-4">
           <div className="input-group">
             <span className="input-group-text bg-white"><i className="fas fa-search"></i></span>
             <input 
@@ -114,7 +213,7 @@ export default function Inventory({ onBack }) {
             />
           </div>
         </div>
-        <div className="col-md-3">
+        <div className="col-md-2">
           <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="all">All Categories</option>
             <option value="Boys">Boys</option>
@@ -128,10 +227,29 @@ export default function Inventory({ onBack }) {
             <option value="all">All Stock</option>
             <option value="low">Low Stock</option>
             <option value="out">Out of Stock</option>
+            <option value="dead">Dead Stock (30+ Days)</option>
+            <option value="missing_purchase">Missing Purchase Rate</option> {/* Naya Filter */}
           </select>
         </div>
-        <div className="col-md-2 text-end">
-          <button className="btn btn-outline-success w-100" onClick={handleExport}>
+        
+        {/* Import aur Export Buttons */}
+        <div className="col-md-4 text-end d-flex gap-2 justify-content-end">
+          <input 
+            type="file" 
+            accept=".csv" 
+            id="csvUpload" 
+            style={{ display: 'none' }} 
+            onChange={handleImportCSV} 
+          />
+          <button 
+            className="btn btn-outline-primary w-50" 
+            onClick={() => document.getElementById('csvUpload').click()}
+            disabled={importing}
+          >
+            {importing ? <><i className="fas fa-spinner fa-spin"></i> Wait...</> : <><i className="fas fa-upload"></i> Import</>}
+          </button>
+          
+          <button className="btn btn-outline-success w-50" onClick={handleExport}>
             <i className="fas fa-download"></i> Export
           </button>
         </div>
@@ -145,7 +263,8 @@ export default function Inventory({ onBack }) {
               <tr>
                 <th>Item Name</th>
                 <th>Category</th>
-                <th>Rate</th>
+                <th>Selling Rate</th>
+                <th>Purchase Rate</th>
                 <th>Stock Qty</th>
                 <th>Status</th>
                 <th>Action</th>
@@ -153,17 +272,30 @@ export default function Inventory({ onBack }) {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="6" className="text-center py-4">Loading records...</td></tr>
+                <tr><td colSpan="7" className="text-center py-4">Loading records...</td></tr>
               ) : filteredItems.length === 0 ? (
-                <tr><td colSpan="6" className="text-center py-4">No items found matching your search.</td></tr>
+                <tr><td colSpan="7" className="text-center py-4">No items found matching your search.</td></tr>
               ) : (
                 filteredItems.map((item) => (
-                  <tr key={item._id}>
+                  // Highlight row if missing purchase rate (Red) or Dead stock (Yellow)
+                  <tr 
+                    key={item._id} 
+                    className={item.isMissingPurchaseRate ? 'table-danger' : (item.isDeadStock ? 'table-warning' : '')}
+                  >
                     <td className="fw-bold">{item.name}</td>
                     <td>{item.category}</td>
-                    <td>₹{item.price}</td>
+                    <td className="text-success fw-bold">₹{item.price}</td>
+                    <td className={item.isMissingPurchaseRate ? 'text-danger fw-bold' : 'text-muted'}>
+                      ₹{item.purchasePrice || 0}
+                    </td>
                     <td className="fw-bold">{item.qty}</td>
                     <td>
+                      {item.isMissingPurchaseRate && (
+                        <span className="badge bg-danger me-1"><i className="fas fa-exclamation-triangle"></i> Rate Missing</span>
+                      )}
+                      {item.isDeadStock && (
+                        <span className="badge bg-warning text-dark me-1"><i className="fas fa-clock"></i> Dead</span>
+                      )}
                       {item.qty === 0 ? (
                         <span className="badge bg-danger">Out of Stock</span>
                       ) : item.qty <= item.threshold ? (

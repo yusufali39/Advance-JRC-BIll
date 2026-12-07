@@ -17,3 +17,7 @@ export const getProfitStats = () => API.get('/bills/stats/profit');
 
 export const getCustomerDue = (name) => API.get(`/bills/customer-due/${name}`);
 export const deleteBill = (id) => API.delete(`/bills/${id}`);
+
+export const bulkImportItems = (data) => API.post('/items/bulk', data);
+
+export const updateBillPayment = (id, data) => API.put(`/bills/${id}`, data);
