@@ -140,7 +140,7 @@ export default function Inventory({ onBack }) {
       const diffDays = Math.ceil((today - lastUpdated) / (1000 * 60 * 60 * 24));
       
       const isDeadStock = diffDays > 30 && item.qty > 0;
-      const isMissingPurchaseRate = !item.purchasePrice || item.purchasePrice === 0; // Naya Check
+      const isMissingPurchaseRate = !item.purchasePrice || item.purchasePrice === 0;
       
       return { ...item, isDeadStock, isMissingPurchaseRate };
     }).filter(item => {
@@ -151,7 +151,7 @@ export default function Inventory({ onBack }) {
       if (stockFilter === 'low') matchStock = item.qty > 0 && item.qty <= item.threshold;
       if (stockFilter === 'out') matchStock = item.qty === 0;
       if (stockFilter === 'dead') matchStock = item.isDeadStock;
-      if (stockFilter === 'missing_purchase') matchStock = item.isMissingPurchaseRate; // Naya Filter
+      if (stockFilter === 'missing_purchase') matchStock = item.isMissingPurchaseRate;
 
       return matchSearch && matchCategory && matchStock;
     });
@@ -228,7 +228,7 @@ export default function Inventory({ onBack }) {
             <option value="low">Low Stock</option>
             <option value="out">Out of Stock</option>
             <option value="dead">Dead Stock (30+ Days)</option>
-            <option value="missing_purchase">Missing Purchase Rate</option> {/* Naya Filter */}
+            <option value="missing_purchase">Missing Purchase Rate</option>
           </select>
         </div>
         
@@ -267,17 +267,17 @@ export default function Inventory({ onBack }) {
                 <th>Purchase Rate</th>
                 <th>Stock Qty</th>
                 <th>Status</th>
+                <th>Profit %</th> {/* <-- Naya Column */}
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="7" className="text-center py-4">Loading records...</td></tr>
+                <tr><td colSpan="8" className="text-center py-4">Loading records...</td></tr>
               ) : filteredItems.length === 0 ? (
-                <tr><td colSpan="7" className="text-center py-4">No items found matching your search.</td></tr>
+                <tr><td colSpan="8" className="text-center py-4">No items found matching your search.</td></tr>
               ) : (
                 filteredItems.map((item) => (
-                  // Highlight row if missing purchase rate (Red) or Dead stock (Yellow)
                   <tr 
                     key={item._id} 
                     className={item.isMissingPurchaseRate ? 'table-danger' : (item.isDeadStock ? 'table-warning' : '')}
@@ -302,6 +302,16 @@ export default function Inventory({ onBack }) {
                         <span className="badge bg-warning text-dark">Low Stock</span>
                       ) : (
                         <span className="badge bg-success">In Stock</span>
+                      )}
+                    </td>
+                    <td>
+                      {/* Profit % Calculation */}
+                      {item.purchasePrice > 0 ? (
+                        <span className={`badge ${((item.price - item.purchasePrice) / item.purchasePrice) * 100 > 0 ? 'bg-success' : 'bg-danger'}`}>
+                          {(((item.price - item.purchasePrice) / item.purchasePrice) * 100).toFixed(1)}%
+                        </span>
+                      ) : (
+                        <span className="text-muted">-</span>
                       )}
                     </td>
                     <td>

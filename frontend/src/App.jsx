@@ -3,6 +3,7 @@ import * as api from './api';
 import History from './components/History'; 
 import Inventory from './components/Inventory';
 import ProfitDashboard from './components/ProfitDashboard';
+import DuesDashboard from './components/DuesDashboard'; 
 import PdfToCsvConverter from './components/PdfToCsvConverter';
 import './App.css';
 
@@ -20,13 +21,20 @@ export default function App() {
   const [itemQty, setItemQty] = useState('');
   const [itemPrice, setItemPrice] = useState('');
   
+  // Item Suggestions
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
-  
-  // Refs
   const listRef = useRef(null);
-  const itemNameRef = useRef(null); // <-- NAYA: Item Name input ke liye ref
+  const itemNameRef = useRef(null);
+  const itemQtyRef = useRef(null); // <-- Naya Ref Qty ke liye
+
+  // Customer Suggestions
+  const [customerSuggestions, setCustomerSuggestions] = useState([]);
+  const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
+  const [activeCustomerIndex, setActiveCustomerIndex] = useState(0); 
+  const customerListRef = useRef(null); 
+  const [allCustomers, setAllCustomers] = useState([]);
 
   const [cart, setCart] = useState([]);
   const [prevDues, setPrevDues] = useState(0);
@@ -49,6 +57,29 @@ export default function App() {
     fetchData();
   }, [fetchData]);
 
+  // Fetch Unique Customers for Suggestions
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const res = await api.getBills(); 
+        const uniqueCustomers = [];
+        
+        res.data.forEach(bill => {
+          if (!uniqueCustomers.find(c => c.name.toLowerCase() === bill.customerName.toLowerCase())) {
+            uniqueCustomers.push({
+              name: bill.customerName,
+            });
+          }
+        });
+        setAllCustomers(uniqueCustomers);
+      } catch (err) {
+        console.log("Error fetching customers", err);
+      }
+    };
+    fetchCustomers();
+  }, []);
+
+  // Check Customer Due when name changes
   useEffect(() => {
     const checkCustomerDue = async () => {
       if (customerName.trim().length > 2) {
@@ -70,6 +101,7 @@ export default function App() {
     return () => clearTimeout(delayDebounceFn);
   }, [customerName]);
 
+  // Item scroll logic
   useEffect(() => {
     if (showSuggestions && listRef.current) {
       const activeElement = listRef.current.children[activeSuggestionIndex];
@@ -82,6 +114,20 @@ export default function App() {
     }
   }, [activeSuggestionIndex, showSuggestions]);
 
+  // Customer scroll logic
+  useEffect(() => {
+    if (showCustomerSuggestions && customerListRef.current) {
+      const activeElement = customerListRef.current.children[activeCustomerIndex];
+      if (activeElement) {
+        activeElement.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      }
+    }
+  }, [activeCustomerIndex, showCustomerSuggestions]);
+
+  // Item Name Change
   const handleItemNameChange = (e) => {
     const value = e.target.value;
     setItemName(value);
@@ -97,6 +143,47 @@ export default function App() {
     }
   };
 
+  // Customer Name Change
+  const handleCustomerNameChange = (e) => {
+    const value = e.target.value;
+    setCustomerName(value);
+    
+    if (value.trim().length > 0) {
+      const filtered = allCustomers.filter(c => 
+        c.name.toLowerCase().includes(value.toLowerCase())
+      ).slice(0, 5);
+      setCustomerSuggestions(filtered);
+      setShowCustomerSuggestions(true);
+      setActiveCustomerIndex(0); 
+    } else {
+      setShowCustomerSuggestions(false);
+    }
+  };
+
+  // Customer Keyboard Navigation
+  const handleCustomerKeyDown = (e) => {
+    if (!showCustomerSuggestions || customerSuggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveCustomerIndex(prev => prev < customerSuggestions.length - 1 ? prev + 1 : prev);
+    } 
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveCustomerIndex(prev => prev > 0 ? prev - 1 : 0);
+    } 
+    else if (e.key === 'Enter') {
+      e.preventDefault(); 
+      selectCustomerSuggestion(customerSuggestions[activeCustomerIndex]);
+    }
+  };
+
+  const selectCustomerSuggestion = (customer) => {
+    setCustomerName(customer.name);
+    setShowCustomerSuggestions(false);
+  };
+
+  // Item KeyDown
   const handleKeyDown = (e) => {
     if (!showSuggestions || suggestions.length === 0) return;
 
@@ -119,8 +206,12 @@ export default function App() {
     setItemPrice(item.price);
     setShowSuggestions(false);
     
-    // Suggestion select hone ke baad seedha Qty mein focus jaye (Optional)
-    // document.getElementById('itemQtyInput').focus(); 
+    // NAYA: Item select hone ke baad cursor Qty mein le jayein
+    setTimeout(() => {
+      if (itemQtyRef.current) {
+        itemQtyRef.current.focus();
+      }
+    }, 100);
   };
 
   const addToCart = async (e) => {
@@ -164,12 +255,10 @@ export default function App() {
 
     setCart([...cart, newItem]);
     
-    // Fields clear karein
     setItemName(''); 
     setItemQty(''); 
     setItemPrice('');
 
-    // NAYA: Cursor wapas Item Name par le jayein
     if (itemNameRef.current) {
       itemNameRef.current.focus();
     }
@@ -270,9 +359,6 @@ export default function App() {
         setAmountPaid(0);
         setBillDate(new Date().toISOString().split('T')[0]);
         fetchData();
-        
-        // Bill print ke baad focus wapas Customer Name par le aayein
-        // window.location.reload(); 
       }, 500);
 
     } catch (err) {
@@ -303,6 +389,9 @@ export default function App() {
           <button className={`btn ${adminView === 'history' ? 'btn-dark' : 'btn-outline-dark'} fw-bold px-4 py-2`} style={{ borderRadius: 10 }} onClick={() => setAdminView('history')}>
             <i className="fas fa-history"></i> Bill History
           </button>
+          <button className={`btn ${adminView === 'dues' ? 'btn-dark' : 'btn-outline-dark'} fw-bold px-4 py-2`} style={{ borderRadius: 10 }} onClick={() => setAdminView('dues')}>
+            <i className="fas fa-hand-holding-usd"></i> Dues & Payments
+          </button>
           <button className={`btn ${adminView === 'inventory' ? 'btn-dark' : 'btn-outline-dark'} fw-bold px-4 py-2`} style={{ borderRadius: 10 }} onClick={() => setAdminView('inventory')}>
             <i className="fas fa-boxes"></i> Inventory Management
           </button>
@@ -311,6 +400,7 @@ export default function App() {
         <div className="admin-content">
           {adminView === 'dashboard' && <ProfitDashboard onBack={() => setAdminView('dashboard')} />}
           {adminView === 'history' && <History onBack={() => setAdminView('dashboard')} />}
+          {adminView === 'dues' && <DuesDashboard onBack={() => setAdminView('dashboard')} />}
           {adminView === 'inventory' && <Inventory onBack={() => setAdminView('dashboard')} />}
         </div>
       </div>
@@ -353,10 +443,40 @@ export default function App() {
                         onChange={(e) => setBillDate(e.target.value)} 
                       />
                     </div>
-                    <div className="col-md-7">
+                    <div className="col-md-7 position-relative">
                       <label className="form-label fw-bold text-muted small">BILL TO (CUSTOMER NAME)</label>
-                      <input type="text" className="form-control ui-input" placeholder="Enter customer name..." value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+                      <input 
+                        type="text" 
+                        className="form-control ui-input" 
+                        placeholder="Search or type customer name..." 
+                        value={customerName} 
+                        onChange={handleCustomerNameChange} 
+                        onKeyDown={handleCustomerKeyDown}
+                        autoComplete="off"
+                      />
                       
+                      {showCustomerSuggestions && customerSuggestions.length > 0 && (
+                        <ul 
+                          ref={customerListRef}
+                          className="list-group position-absolute w-100 shadow-lg border-0" 
+                          style={{ zIndex: 1000, maxHeight: '200px', overflowY: 'auto', borderRadius: 12 }}
+                        >
+                          {customerSuggestions.map((c, idx) => (
+                            <li 
+                              key={idx} 
+                              className={`list-group-item list-group-item-action py-3 ${idx === activeCustomerIndex ? 'active bg-primary text-white' : ''}`} 
+                              style={{ cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }} 
+                              onClick={() => selectCustomerSuggestion(c)}
+                              onMouseEnter={() => setActiveCustomerIndex(idx)}
+                            >
+                              <div className="d-flex justify-content-between">
+                                <span className="fw-bold">{c.name}</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
                       {customerName.trim().length > 2 && (
                         <div className={`alert ${overallDue > 0 ? 'alert-warning' : 'alert-success'} py-2 px-3 mt-2 mb-0 d-flex justify-content-between align-items-center`} style={{ borderRadius: 10, fontSize: '0.9rem' }}>
                           <span><i className={`fas ${overallDue > 0 ? 'fa-exclamation-circle' : 'fa-check-circle'}`}></i> Overall Due for <strong>{customerName}</strong>:</span>
@@ -376,7 +496,7 @@ export default function App() {
                       onChange={handleItemNameChange} 
                       onKeyDown={handleKeyDown}
                       autoComplete="off" 
-                      ref={itemNameRef} // <-- NAYA: Ref add kiya
+                      ref={itemNameRef}
                     />
                     
                     {showSuggestions && suggestions.length > 0 && (
@@ -408,7 +528,14 @@ export default function App() {
                   <div className="row mb-4">
                     <div className="col-6">
                       <label className="form-label fw-bold text-muted small">QUANTITY</label>
-                      <input type="number" className="form-control ui-input" placeholder="0" value={itemQty} onChange={(e) => setItemQty(e.target.value)} />
+                      <input 
+                        type="number" 
+                        className="form-control ui-input" 
+                        placeholder="0" 
+                        value={itemQty} 
+                        onChange={(e) => setItemQty(e.target.value)} 
+                        ref={itemQtyRef} // <-- NAYA: Ref attach kiya
+                      />
                     </div>
                     <div className="col-6">
                       <label className="form-label fw-bold text-muted small">PRICE (₹)</label>

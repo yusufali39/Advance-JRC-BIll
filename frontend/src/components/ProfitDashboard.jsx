@@ -37,6 +37,11 @@ export default function ProfitDashboard({ onBack }) {
     </div>
   );
 
+  // Average Profit Percentage calculate karein
+  const avgProfitPercent = stats.overall.totalSale > 0 
+    ? ((stats.overall.totalProfit / stats.overall.totalSale) * 100).toFixed(2) 
+    : 0;
+
   return (
     <div className="container app-wrapper mt-4">
       <div className="d-flex justify-content-between align-items-center mb-4">
@@ -51,6 +56,17 @@ export default function ProfitDashboard({ onBack }) {
         {renderCard('Is Mahine ka Profit (Monthly)', stats.monthly, 'text-success')}
         {renderCard('Is Saal ka Profit (Yearly)', stats.yearly, 'text-warning')}
         {renderCard('Overall Profit (Sabhi Time)', stats.overall, 'text-dark')}
+      </div>
+
+      {/* NAYA: Average Profit Percentage Card */}
+      <div className="row mt-2">
+        <div className="col-md-12">
+          <div className="card ui-card p-4 text-center border-info" style={{ background: '#f0f9ff' }}>
+            <h5 className="fw-bold text-muted mb-2">Average Profit Margin (Overall)</h5>
+            <h1 className="fw-bold text-info display-4">{avgProfitPercent}%</h1>
+            <p className="text-muted mb-0">Aapki total sale par average munafa</p>
+          </div>
+        </div>
       </div>
 
       <div className="alert alert-info mt-4 border-0 shadow-sm" style={{ borderRadius: 10 }}>

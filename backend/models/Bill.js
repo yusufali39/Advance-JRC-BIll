@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const billSchema = new mongoose.Schema(
   {
     customerName: { type: String, required: true },
-billDate: { type: String, required: true },
+    billDate: { type: String, required: true },
     items: [
       {
 
@@ -14,6 +14,16 @@ billDate: { type: String, required: true },
         amount: { type: Number, required: true },
       },
     ],
+        // NAYA: Payment History Array
+    payments: [
+      {
+        amount: { type: Number, required: true },
+        date: { type: String, required: true },
+         // Date format "YYYY-MM-DD"
+        mode: { type: String, enum: ['Cash', 'UPI', 'Card', 'Other'], default: 'Cash' } 
+      }
+    ],
+
     totalQty: { type: Number, required: true },
     totalAmount: { type: Number, required: true },
     totalProfit: { type: Number, default: 0 },
